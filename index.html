@@ -95,7 +95,10 @@ a{color:var(--acc)}
 .quote{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-size:26px;line-height:1.3;color:#dff3ff;margin-bottom:18px}
 .list li::before{content:"";position:absolute;left:4px;top:.62em;width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
 .rays{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:26px}
-.ray{background:var(--card);border-radius:18px;overflow:hidden;border:1px solid var(--line);display:flex;flex-direction:column}
+.ray{background:var(--card);border-radius:18px;overflow:hidden;border:1px solid var(--line);display:flex;flex-direction:column;color:inherit;text-decoration:none;transition:transform .2s,box-shadow .2s,border-color .2s}
+.ray:hover{transform:translateY(-3px);border-color:rgba(127,216,255,.6);box-shadow:0 0 30px rgba(127,216,255,.3)}
+.ray em{display:block;font-style:normal;font-size:13.5px;font-weight:700;color:var(--acc);margin-top:6px}
+.ray span b{font-weight:inherit}
 .ray img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
 .ray div{padding:12px 14px 14px}
 .ray span{display:block;font-size:13px;color:var(--soft)}
@@ -336,16 +339,16 @@ footer .wrap{display:grid;gap:10px}
 <script>
 {
   const rays=[
-    ["sapphire","Sapphire Shield","Blue · truth and faith · Thursday"],
-    ["sun","Sun Lantern","Yellow · wisdom · Wednesday"],
-    ["rose","Rose Heart","Pink · affection · Friday"],
-    ["amber","Amber Flame","Orange · individuality and dignity · Sunday"],
-    ["emerald","Emerald Leaf","Green · growth · Monday"],
-    ["ruby","Ruby Chalice","Red · love and life · Tuesday"],
-    ["violet","Violet Phoenix","Violet · strength · Saturday"],
-    ["crystal","Crystal Star","White · purity · every day"]
+    ["sapphire","Sapphire Shield","Blue · truth and faith · Thursday","homlr/BLUERAY"],
+    ["sun","Sun Lantern","Yellow · wisdom · Wednesday","zhvdmn"],
+    ["rose","Rose Heart","Pink · affection · Friday","puywfc"],
+    ["amber","Amber Flame","Orange · individuality and dignity · Sunday","fcicme"],
+    ["emerald","Emerald Leaf","Green · growth · Monday","pvrzsw"],
+    ["ruby","Ruby Chalice","Red · love and life · Tuesday","tbkguy"],
+    ["violet","Violet Phoenix","Violet · strength · Saturday","dogqoc"],
+    ["crystal","Crystal Star","White · purity · every day","qnexvz"]
   ];
-  document.getElementById('rays').innerHTML=rays.map(([k,n,q])=>`<div class="ray${k==='sapphire'?' free':''}"><img src="img/${k}.jpg" alt="${n} artwork" loading="lazy" width="640" height="640"><div><strong>${n}</strong><span>${q}${k==='sapphire'?' · free now':''}</span></div></div>`).join('');
+  document.getElementById('rays').innerHTML=rays.map(([k,n,q,c])=>`<a class="ray${k==='sapphire'?' free':''}" href="https://maitymaity.gumroad.com/l/${c}"${k==='sapphire'?' data-ray-free':''}><img src="img/${k}.jpg" alt="${n} artwork" loading="lazy" width="640" height="640"><div><strong>${n}</strong><span>${q}${k==='sapphire'?'<b class="free-only"> · free now</b>':''}</span><em>${k==='sapphire'?'<b class="free-only">Start free</b><b class="paid-only">Practitioner level · $77</b>':'Practitioner level · $77'}</em></div></a>`).join('');
 
   // 7-hour free window per visitor, counted from the first visit. When it ends, the page shows the regular price.
   const KEY='mf_blueray_free_until', WINDOW=7*3600*1000;
@@ -357,6 +360,7 @@ footer .wrap{display:grid;gap:10px}
   function end(){
     document.body.classList.add('ended');
     document.querySelectorAll('[data-claim]').forEach(a=>{a.href='https://maitymaity.gumroad.com/l/homlr';a.textContent='Get the Practitioner level · $77'});
+    document.querySelectorAll('[data-ray-free]').forEach(a=>{a.href='https://maitymaity.gumroad.com/l/homlr'});
   }
   function tick(){
     const r=until-Date.now();
