@@ -1363,6 +1363,8 @@ const freeCard=()=>{const n=nextFree();return n?`<button class="fc" data-a="book
 function miniCal(){const now=CORE.dateIn(Date.now(),cfg.hours.tz),n=nextFree(),s=sess().find(x=>x.id==='full')||sess()[0];if(!n||!s)return`<button class="mcb" data-a="book"><b>${e('book')}</b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>`;const nd=CORE.dateIn(n,cfg.hours.tz),m=nd.slice(0,7),last=CORE.addDays(now,cfg.hours.ahead),pad=(CORE.weekday(m+'-01')+6)%7,c=new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)).getUTCDate();let h='<i></i>'.repeat(pad);
  for(let i=1;i<=c;i++){const d=m+'-'+String(i).padStart(2,'0'),f=d>=now&&d<=last&&CORE.slots(cfg.hours,d,s.mins,busy,Date.now()).length;h+=f?`<button data-md="${d}" class="${d===nd?'on':''}">${i}</button>`:`<i>${i}</i>`}
  return`<div class="mcf"><b>${e('ftimes')}</b><em>${esc(df(dayTs(m+'-15'),{month:'long',year:'numeric'}))}</em><div class="mcg">${[1,2,3,4,5,6,7].map(i=>`<u>${esc(df(Date.UTC(2026,0,4+i,12),{weekday:'narrow'},'UTC'))}</u>`).join('')}${h}</div></div><div class="mcs"><span>${esc(df(n,{month:'short'}))}</span><b>${+nd.slice(8)}</b></div>`}
+// The free time on the first screen follows the bookings
+function freeUI(){const c=$('.fc');if(c)c.outerHTML=freeCard();const f=$('.t-f'),m=f&&(f.querySelector('.mcf')||f.querySelector('.mcb'));if(m){f.querySelector('.mcs')?.remove();m.outerHTML=miniCal()}}
 function capHTML(i,id,L){const f=feat(),gl=L.gl||(L.gl0&&!i)?'data-gl':'',st=L.pos.split(' ')[i];let h='';
  if(i===0)h=`<h1 ${gl}>${id==='bento'?e('headline'):em('h_'+id)}</h1>${id==='bento'?'':whoBox()+trust()+(id==='bloom'?freeCard():'')+`<button class="hint" data-k="1">${e(id==='water'?'touchw':'deeper')}<svg viewBox="0 0 40 16" aria-hidden="true"><path d="M1 8h36M30 1l8 7-8 7"/></svg></button>`}`;
  else if(i===1){const n=id==='rooms'?(innerWidth<620?4:5):innerWidth<620?(id==='water'&&innerHeight<690?4:5):7;h=`<div class="pk ${topic?'has':''}"><h2 ${gl}>${id==='bento'?e('pick_h'):e('one_h')}</h2>${topic?'':`<p class="li">${e('intro')}</p>`}<div class="chips">${(topic?[topic,...f.filter(x=>x.id!==topic.id)]:f).slice(0,n).map(x=>`<button class="chip" data-t="${esc(x.id)}" aria-pressed="${topic?.id===x.id}">${dot(x.ray)}${te(x)}</button>`).join('')}</div>${topic?answer():on('topics')&&allT().length>n?`<a class="more" href="#topics">${e('alltopics')}&nbsp;(${allT().length})</a>`:''}</div>`}
@@ -1468,19 +1470,20 @@ function bookUI(){const ss=sess();if(bk.done){const b=bk.done,g=x=>new Date(x).t
  <label class="ck"><input type="checkbox" id="b-ok" ${f.ok?'checked':''}><span>${e('consent')}</span></label>${docsOn().length?`<p class="small dl">${docsOn().map(docLink).join('')}</p>`:''}
  ${bk.err?`<p class="err" role="alert">${esc(bk.err)}</p>`:''}<button class="btn" style="width:100%" ${bk.busy?'disabled':''}>${e('bookit')}</button></form>`}
 function keep(){if(!$('#b-name'))return;for(const k of['name','email','phone','note','topic','web'])bk.f[k]=$('#b-'+k).value.trim();bk.f.ok=$('#b-ok').checked}
+const loadBusy=async()=>{busy=await API.busy();freeUI()};
 const redo=foc=>{keep();$('#bx').innerHTML=bookUI();if(foc)$(foc,$('#bx'))?.focus({preventScroll:true})};
 async function submit(){keep();const f=bk.f,s=sess().find(x=>x.id===bk.sid);bk.err=!bk.slot?t('e_time'):!f.name?t('e_name'):!/^\S+@\S+\.\S{2,}$/.test(f.email)?t('e_mail'):!f.ok?t('e_ok'):'';
  if(bk.err){$('#bx').innerHTML=bookUI();return}
  bk.busy=true;$('#bx').innerHTML=bookUI();const x=allT().find(y=>y.id===f.topic),d={sid:s.id,s:bk.slot,e:bk.slot+s.mins*60000,name:f.name,email:f.email,phone:f.phone,note:f.note,topic:x?tt(x):'',lang,web:f.web,tz:vtz,session:T(s.name),where:bk.where};
- try{busy=await API.busy();if(!CORE.slots(cfg.hours,CORE.dateIn(bk.slot,cfg.hours.tz),s.mins,busy,Date.now()).includes(bk.slot))throw new Error('taken');const res=await API.book(d)||{};bk.done={...d,...res,name_:s.name,tz:d.where==='online'?vtz:cfg.hours.tz};bk.err='';busy=await API.busy();if(owner){bookings=await API.bookings();if(tab==='book'&&!$('#ed').hidden)panel()}}
- catch(x){bk.err=t(x.message==='taken'?'e_taken':'e_fail');if(x.message==='taken'){bk.slot=0;try{busy=await API.busy()}catch(z){}}}
+ try{await loadBusy();if(!CORE.slots(cfg.hours,CORE.dateIn(bk.slot,cfg.hours.tz),s.mins,busy,Date.now()).includes(bk.slot))throw new Error('taken');const res=await API.book(d)||{};bk.done={...d,...res,name_:s.name,tz:d.where==='online'?vtz:cfg.hours.tz};bk.err='';await loadBusy();if(owner){bookings=await API.bookings();if(tab==='book'&&!$('#ed').hidden)panel()}}
+ catch(x){bk.err=t(x.message==='taken'?'e_taken':'e_fail');if(x.message==='taken'){bk.slot=0;try{await loadBusy()}catch(z){}}}
  bk.busy=false;const bx=$('#bx');if(bx){bx.innerHTML=bookUI();if(bk.done)bx.scrollIntoView({block:'center'})}}
 
 /* the client's own booking: see it and cancel it */
 const bkBox=(b,tk)=>{const on_=b.where==='online',tz=on_?vtz:cfg.hours.tz,past=b.s<Date.now(),can=b.status==='cancelled',late=!past&&!can&&b.s-Date.now()<(+cfg.cancel||0)*3600000;
  return`<h2>${e(can?'bk_d':'bk_h')}</h2><div class="sum"><b>${esc(b.session)}</b>${esc(df(b.s,{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'},tz))} (${esc(tzn(tz))})<br>${esc(whereT(b.where||'place'))}</div>${past&&!can?`<p>${e('bk_p')}</p>`:''}${late?`<p>${esc(t('bk_l').replace('{hours}',cfg.cancel))}</p>`:''}<div class="opt">${past||can?'':`<button class="btn" data-cbk="${esc(tk)}">${e('bk_b')}</button>`}${DEMO?`<button class="btn o" data-a="nodlg">${e('close')}</button>`:`<a class="btn o" href="/">${e('home')}</a>`}</div>`};
 const showBk=async(tk,er)=>{let h;try{h=bkBox(await API.booking(tk),tk)}catch(x){h=`<h2>${e('bk_n')}</h2>${DEMO?'':`<a class="btn o" href="/">${e('home')}</a>`}`}dlg(h+(er?`<p class="err" role="alert">${esc(er)}</p>`:''))};
-async function cancelBk(tk){try{await API.cancel(tk);busy=await API.busy();if(owner){bookings=await API.bookings();if(!$('#ed').hidden)panel()}if($('#bx')){bk.done=null;redo()}showBk(tk)}catch(x){showBk(tk,t('e_fail'))}}
+async function cancelBk(tk){try{await API.cancel(tk);await loadBusy();if(owner){bookings=await API.bookings();if(!$('#ed').hidden)panel()}if($('#bx')){bk.done=null;redo()}showBk(tk)}catch(x){showBk(tk,t('e_fail'))}}
 
 /* ---------- owner panel ---------- */
 let G={};const mailFor=(k,b)=>MAIL.build(k,{tok:'',...b},{...cfg,pl},DEMO?'https://your-site.com':location.origin);
@@ -1582,6 +1585,9 @@ let rt,LAST;const touch=now=>{dirty=true;state();clearTimeout(rt);rt=setTimeout(
 const hold=f=>{const a=$$('.hero,#secs>section').find(x=>x.getBoundingClientRect().bottom>140),id=a?.id,o=a?.getBoundingClientRect().top;f();const b=id&&document.getElementById(id);if(b)scrollTo({top:scrollY+b.getBoundingClientRect().top-Math.min(o,80)*(o>-400?1:0)-(o<=-400?80:0),behavior:'instant'})};
 const bar=()=>{const b=$('#ebar');b.hidden=!(editing&&$('#ed').hidden);b.innerHTML=b.hidden?'':`<span id="st2"></span><button class="op" data-a="panel">${P_('Panel','Панел')}</button><button class="op" data-a="done">${P_('Finish','Край')}</button><button class="btn" data-a="save">${P_('Save','Запазете')}</button>`;state()};
 const setEd=(ed,pn)=>{const h=$('.hero'),inH=lookId()!=='rays'&&scrollY<h.offsetTop+h.offsetHeight-innerHeight*.6,f=()=>{editing=ed;document.body.classList.toggle('editing',ed);$('#ed').hidden=!pn;document.body.classList.toggle('ed-on',pn);fit();site();$('#fab').hidden=ed||!owner;bar();if(!ed)unpop()};if(inH){f();scrollTo({top:0,behavior:'instant'})}else hold(f)};
+// New bookings appear while the panel is open, without a reload
+const fresh=async()=>{if(DEMO||!owner)return;try{const n=await API.bookings(),k=x=>JSON.stringify(x);if(k(n)===k(bookings))return;bookings=n;await loadBusy();if($('#ed').hidden)return;if(tab==='book'||tab==='all'){const y=$('.eb')?.scrollTop;panel();if($('.eb'))$('.eb').scrollTop=y}}catch(x){}};
+if(MANAGE){addEventListener('focus',fresh);document.addEventListener('visibilitychange',()=>document.hidden||fresh());setInterval(()=>document.hidden||fresh(),60000)}
 const open=async()=>{setEd(true,true);panel(1);try{bookings=await API.bookings()}catch(x){}await gload();panel()};
 async function save(){cfg.pl=pl;state(P_('Saving…','Запазва се…'));try{const r=await API.save();if(r&&r.ok===false)throw 0;dirty=false;state(P_('Saved','Запазено'))}catch(x){state(x.status===401?P_('Sign in again to save','Влезте отново, за да запазите'):DEMO?P_('The pictures are too large for the sample','Картинките са твърде големи за примера'):P_('Not saved. Try again.','Не се запази. Опитайте пак.'))}}
 let back;const dlg=h=>{const d=$('#dlg');if(h&&d.hidden)back=document.activeElement;d.hidden=!h;d.innerHTML=h?`<div role="dialog" aria-modal="true">${h}</div>`:'';if(h)(d.querySelector('input')||d.querySelector('[role=dialog]')).focus?.();else back?.focus?.()};
@@ -1622,7 +1628,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button,a
  if(d.ray){const x=allT().find(y=>y.ray===d.ray);if(x)pick(x.id,b);($('#topics')||$('#home')).scrollIntoView();return}
  if(d.bw){bk.where=d.bw;bk.slot=0;bk.date='';bk.month='';redo(`[data-bw="${d.bw}"]`);return}if(d.seebk){ev.preventDefault();showBk(d.seebk);return}if(d.cbk){cancelBk(d.cbk);return}if(d.bs){bk.sid=d.bs;bk.slot=0;bk.date='';bk.month='';redo(`[data-bs="${CSS.escape(d.bs)}"]`);return}if(d.bd){bk.date=d.bd;bk.slot=0;redo(`[data-bd="${d.bd}"]`);if(document.body.classList.contains('pho'))$('.tms').scrollIntoView({block:'center'});return}if(d.bt){bk.slot=+d.bt;redo(`[data-bt="${d.bt}"]`);if(document.body.classList.contains('pho'))setTimeout(()=>$('#bf')?.scrollIntoView({block:'start',behavior:STILL?'auto':'smooth'}),260);return}
  if(d.cm){bk.month=mAdd(bk.month,+d.cm);redo(`[data-cm="${d.cm}"]:not([disabled])`);$('.cg').classList.add(+d.cm>0?'nx':'pv');return}
- if(d.tab){tab=d.tab;if(b.closest('.tool'))setEd(true,true);panel(1);if(tab==='goog'&&!DEMO){await gload();panel()}return}
+ if(d.tab){tab=d.tab;if(b.closest('.tool'))setEd(true,true);panel(1);if(tab==='book'||tab==='all')await fresh();if(tab==='goog'&&!DEMO){await gload();panel()}return}
  if(d.mv){const[i,n]=d.mv.split(',').map(Number),s=cfg.sections;[s[i],s[i+n]]=[s[i+n],s[i]];const id=s[i+n].id;touch(1);if(!$('#ed').hidden)panel();if(b.closest('.tool'))setTimeout(()=>document.getElementById(id)?.scrollIntoView({block:'center'}),40);return}
  if(d.hide){cfg.sections[d.hide].on=false;touch(1);if(!$('#ed').hidden)panel();return}
  if(d.ins){dlg(`<h2>${P_('Add a section','Добавете секция')}</h2><div class="kinds">${Object.keys(KINDS).map(k=>`<button data-new="${k}" data-at="${d.ins}">${KI[k]}<span>${PN(KINDS[k])}</span></button>`).join('')}</div>`);return}
@@ -1633,14 +1639,14 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button,a
  if(d.main){cfg.main=d.main;topic=null;touch(1);panel();return}
  if(d.del){const[p,i]=d.del.split(',');at(p).splice(+i,1);touch(1);panel();return}
  if(d.add){cfg[d.add].push(NEW[d.add]());touch(1);panel();return}
- if(d.st){const[id,s]=d.st.split(',');try{await API.status(id,s);bookings=await API.bookings();busy=await API.busy();panel();if($('#bx'))redo()}catch(x){state(P_('That did not work. Try again.','Не стана. Опитайте пак.'))}return}
+ if(d.st){const[id,s]=d.st.split(',');try{await API.status(id,s);bookings=await API.bookings();await loadBusy();panel();if($('#bx'))redo()}catch(x){state(P_('That did not work. Try again.','Не стана. Опитайте пак.'))}return}
  if(d.wz!==undefined){wzi=+d.wz;tab='start';panel(1);return}
  if(d.gw){GW=d.gw;panel();return}
  switch(d.a){
   case'book':if(d.s){bk.sid=d.s;const m=cfg.sessions.find(x=>x.id===d.s)?.mode;if(m&&m!=='both')bk.where=m;bk.slot=0;bk.date='';bk.month=''}bk.done=null;if($('#bx'))redo();$('#booking')?.scrollIntoView();break;
   case'adds':{const n=NEW.sessions();n.mode=bk.where;n.mins=60;cfg.sessions.push(n);tab='sess';setEd(true,true);touch(1);panel(1);setTimeout(()=>{const i=cfg.sessions.length-1,x=$(`#ed [data-p="sessions.${i}.name.${lang}"]`);x?.scrollIntoView({block:'center'});x?.focus({preventScroll:true})},80);break}
   case'ontext':$('#ed').hidden=true;document.body.classList.remove('ed-on');bar();scrollTo({top:0});break;
-  case'tabs':tab='all';panel(1);break;
+  case'tabs':tab='all';panel(1);fresh();break;
   case'tzo':bk.tzo=true;redo('#b-tz');break;
   case'again':bk={...bk,done:null,slot:0};$('#bx').innerHTML=bookUI();break;
   case'lm':lmenu($('.lp').hidden);break;
@@ -1682,7 +1688,7 @@ addEventListener('beforeunload',ev=>{if(dirty&&!DEMO)ev.preventDefault()});
 const fit=()=>{const w=$('main').clientWidth,c=document.body.classList;document.documentElement.style.setProperty('--dh',(DEMO?$('#demo').offsetHeight:0)+'px');c.toggle('nar',w<980);c.toggle('pho',w<620)};let lw=0;const ro=new ResizeObserver(()=>{fit();const w=$('main').clientWidth+innerHeight/9999;if(Math.floor(w)!==Math.floor(lw)){lw=w;if(lookId()!=='rays')fitH()}scrolled()});ro.observe($('main'));
 if(!STILL)document.documentElement.classList.add('mo');
 fit();SPARK.init($('#cs'),$('.pic'));LAST=curRay();LIGHT.init($('#cl'),RAYS[LAST].col);site();fit();scrolled();
-API.busy().then(b=>{busy=b;if($('#bx')&&!bk.done){bk.month='';bk.date='';redo()}}).catch(()=>{});
+API.busy().then(b=>{busy=b;freeUI();if($('#bx')&&!bk.done){bk.month='';bk.date='';redo()}}).catch(()=>{});
 setTimeout(()=>$('.pic').classList.add('lit'),STILL?0:450);
 if(MANAGE)owner?open():login();
 if(!DEMO&&location.pathname==='/booking')showBk(new URLSearchParams(location.search).get('t')||'');
